@@ -44,15 +44,21 @@ header{
 }
 .tabs button.on{background:var(--accbg); color:var(--acc); border-color:var(--accbd); font-weight:500}
 .tabs button.dis{color:var(--text3); opacity:.45}
-.picker{padding:8px 0 10px}
-.picker select{
-  width:100%; appearance:none; font-family:inherit; font-size:14px;
-  color:var(--text); background:var(--card); border:1px solid var(--line2);
-  border-radius:8px; padding:9px 32px 9px 12px;
-  background-image:linear-gradient(45deg,transparent 50%,var(--text2) 50%),linear-gradient(135deg,var(--text2) 50%,transparent 50%);
-  background-position:calc(100% - 18px) 18px, calc(100% - 13px) 18px;
-  background-size:5px 5px, 5px 5px; background-repeat:no-repeat;
+.pills{
+  display:none; gap:6px; padding:8px 0 10px;
+  overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
 }
+.pills::-webkit-scrollbar{display:none}
+.pills.show{display:flex}
+.pill{
+  flex:0 0 auto; border:1px solid var(--line2); background:var(--card); color:var(--text);
+  padding:6px 12px; border-radius:14px; font-size:12.5px; font-family:inherit;
+  white-space:nowrap;
+}
+.pill.on{background:var(--text); border-color:var(--text); color:var(--card)}
+.pill.dual{border-color:var(--blue); box-shadow:inset 0 0 0 1px rgba(47,111,208,.25)}
+.pill.dual.on{border-color:var(--text)}
 main{padding:10px 8px 8px}
 .panel{background:var(--card); border:1px solid var(--line); border-radius:10px; margin-bottom:8px; overflow:hidden}
 .ph{display:flex; align-items:center; gap:8px; padding:9px 12px; font-size:13px; font-weight:500}
@@ -104,22 +110,21 @@ footer .qbtn.on{background:var(--accbg); border-color:var(--accbd); color:var(--
     <button data-tab="bank">银行持仓</button>
     <button data-tab="lme">伦敦COTR</button>
   </nav>
-  <div class="picker"><select id="mktSel"></select></div>
+  <div class="pills show" id="pillsBar"></div>
 </header>
 <main id="panels"><div class="loading">加载中…</div></main>
 <footer>
   <div class="qwrap">
-    <button class="qbtn" data-w="26">6个月</button>
+    <button class="qbtn" data-w="26">半年</button>
     <button class="qbtn" data-w="52">1年</button>
     <button class="qbtn" data-w="78">1.5年</button>
     <button class="qbtn" data-w="104">2年</button>
-    <button class="qbtn" data-w="130">2.5年</button>
     <button class="qbtn on" data-w="156">3年</button>
     <button class="qbtn" data-w="260">5年</button>
   </div>
   <button id="btnEx" disabled>去对冲</button>
 </footer>
 <script src="echarts.min.js"></script>
-<script src="app.js?v=202612192245"></script>
+<script src="app.js?v=202612192325"></script>
 </body>
 </html>

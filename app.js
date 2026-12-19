@@ -3,6 +3,7 @@
   'use strict';
 
   var S = { meta: null, data: null, key: '', tab: 'overview', weeks: 156, ex: false, open: {} };
+  var WEEKS = [26, 52, 78, 104, 156, 260];   // 半年 / 1年 / 1.5年 / 2年 / 3年 / 5年
   var CHARTS = [];
   var SPOT_SCALE = { CAD: 100 / 2204.62262 };
   var PLABEL = {
@@ -30,8 +31,8 @@
   var isDark = function () { return window.matchMedia('(prefers-color-scheme: dark)').matches; };
   function TH() {
     return isDark()
-      ? { axis: '#7c838f', split: '#262b33', text: '#e6e8ec', tipBg: '#1e2126', tipBd: '#2a2f37', grid: '#3a4049' }
-      : { axis: '#8b929d', split: '#eef0f4', text: '#1f2329', tipBg: '#ffffff', tipBd: '#e3e5e9', grid: '#cfd3da' };
+      ? { axis: '#7c838f', split: '#262b33', text: '#e6e8ec', tipBg: '#1e2126', tipBd: '#2a2f37', grid: '#3a4049', card: '#1e2126' }
+      : { axis: '#8b929d', split: '#eef0f4', text: '#1f2329', tipBg: '#ffffff', tipBd: '#e3e5e9', grid: '#cfd3da', card: '#ffffff' };
   }
 
   function num(v) {
@@ -84,7 +85,7 @@
   }
 
   /* ---------- 图表公共 ---------- */
-  function grid() { return { left: 46, right: 96, top: 34, bottom: 24 }; }
+  function grid() { return { left: 46, right: 46, top: 34, bottom: 24 }; }
   function baseOpt() {
     var T = TH();
     return {
@@ -93,6 +94,7 @@
       textStyle: { fontFamily: '-apple-system,"PingFang SC",sans-serif' },
       xAxis: {
         type: 'time', splitNumber: 4,
+        min: minDate() || undefined, max: MAXD || undefined,
         axisLine: { lineStyle: { color: T.grid } },
         axisTick: { show: false },
         axisLabel: { color: T.axis, fontSize: 10, hideOverlap: true },
@@ -132,8 +134,9 @@
       endLabel: o.noEnd ? undefined : {
         show: true, formatter: function (p) { return short(p.value[1]); },
         color: color, fontSize: 10, offset: [2, o.dy || 0],
-        backgroundColor: T.tipBg, padding: [1, 2], borderRadius: 3
-      }
+        backgroundColor: T.card, padding: [1, 2], borderRadius: 3
+      },
+      z: o.z || 3
     };
     if (o.zero) {
       s.markLine = {
@@ -195,7 +198,7 @@
       var idx = axes.length;
       axes.push({ type: 'value', scale: true, position: 'right', splitNumber: 3, splitLine: { show: false },
         axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: T.axis, fontSize: 10, formatter: axFmt, margin: 46 } });
+        axisLabel: { color: T.axis, fontSize: 10, formatter: axFmt, margin: 6 } });
       var ois = line('总持仓', pts(oiSrc.d, oiSrc.oi), T.axis, { w: 1.3, noEnd: true });
       ois.yAxisIndex = idx;
       ois.areaStyle = { color: isDark() ? 'rgba(140,150,165,0.10)' : 'rgba(111,119,135,0.08)' };
@@ -445,35 +448,46 @@
       S.data = d;
       S.key = key;
       MAXD = calcMax(d);
+      syncPills();
       lsSet('cftc.m.state', { key: key, tab: S.tab, weeks: S.weeks, ex: S.ex });
       render();
       window.scrollTo(0, 0);
     });
   }
 
-  function fillSelect() {
-    var sel = $('#mktSel');
-    sel.innerHTML = '';
-    var g1 = document.createElement('optgroup');
-    g1.label = 'CFTC 品种';
-    var g2 = document.createElement('optgroup');
-    g2.label = 'LME 品种';
+  function switchMarket(key) {
+    var m = S.meta.markets.filter(function (x) { return x.key === key; })[0];
+    if (!m) return;
+    var ok = tabsOf(m);
+    if (ok.indexOf(S.tab) < 0) S.tab = ok[0];
+    loadMarket(key);
+  }
+
+  function fillPills() {
+    var bar = $('#pillsBar');
+    bar.innerHTML = '';
     S.meta.markets.forEach(function (m) {
-      var o = document.createElement('option');
-      o.value = m.key;
-      o.textContent = m.cn + (m.flags.length > 1 ? '（CFTC + LME）' : '');
-      (m.flags.indexOf('cftc') >= 0 ? g1 : g2).appendChild(o);
+      var b = document.createElement('button');
+      b.className = 'pill' + (m.key === S.key ? ' on' : '') +
+        (m.flags.length > 1 ? ' dual' : '');
+      b.textContent = m.cn;
+      b.dataset.key = m.key;
+      b.onclick = function () { switchMarket(m.key); };
+      bar.appendChild(b);
     });
-    sel.appendChild(g1);
-    sel.appendChild(g2);
-    sel.value = S.key;
-    sel.onchange = function () {
-      var k = sel.value;
-      var m = S.meta.markets.filter(function (x) { return x.key === k; })[0];
-      var ok = tabsOf(m);
-      if (ok.indexOf(S.tab) < 0) S.tab = ok[0];
-      loadMarket(k);
-    };
+  }
+
+  function syncPills() {
+    var bar = $('#pillsBar');
+    if (!bar) return;
+    Array.prototype.forEach.call(bar.children, function (b) {
+      var on = b.dataset.key === S.key;
+      b.classList.toggle('on', on);
+      if (on) {
+        var target = b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2;
+        bar.scrollLeft = Math.max(0, target);
+      }
+    });
   }
 
   function bind() {
@@ -511,7 +525,7 @@
     fetch('data/markets.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (meta) {
       S.meta = meta;
       var st = ls('cftc.m.state', {});
-      S.weeks = st.weeks || 156;
+      S.weeks = WEEKS.indexOf(st.weeks) >= 0 ? st.weeks : 156;
       S.ex = !!st.ex;
       S.open = {};
       S.key = st.key && meta.markets.some(function (x) { return x.key === st.key; })
@@ -522,7 +536,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('footer .qbtn'), function (b) {
         b.classList.toggle('on', +b.dataset.w === S.weeks);
       });
-      fillSelect();
+      fillPills();
       bind();
       loadMarket(S.key);
     });
