@@ -84,7 +84,7 @@
   }
 
   /* ---------- 图表公共 ---------- */
-  function grid() { return { left: 46, right: 56, top: 26, bottom: 24 }; }
+  function grid() { return { left: 46, right: 96, top: 34, bottom: 24 }; }
   function baseOpt() {
     var T = TH();
     return {
@@ -92,7 +92,7 @@
       grid: grid(),
       textStyle: { fontFamily: '-apple-system,"PingFang SC",sans-serif' },
       xAxis: {
-        type: 'time',
+        type: 'time', splitNumber: 4,
         axisLine: { lineStyle: { color: T.grid } },
         axisTick: { show: false },
         axisLabel: { color: T.axis, fontSize: 10, hideOverlap: true },
@@ -131,7 +131,7 @@
       itemStyle: { color: color }, data: data, connectNulls: false,
       endLabel: o.noEnd ? undefined : {
         show: true, formatter: function (p) { return short(p.value[1]); },
-        color: color, fontSize: 10, offset: [-4, o.dy || 0], align: 'right',
+        color: color, fontSize: 10, offset: [2, o.dy || 0],
         backgroundColor: T.tipBg, padding: [1, 2], borderRadius: 3
       }
     };
@@ -145,7 +145,7 @@
   }
   function legendOpt() {
     var T = TH();
-    return { top: 0, right: 0, itemWidth: 12, itemHeight: 2, itemGap: 8,
+    return { top: 2, right: 4, left: 'auto', itemWidth: 12, itemHeight: 2, itemGap: 8,
       textStyle: { color: T.axis, fontSize: 10 } };
   }
   function spread(series) {
@@ -156,7 +156,8 @@
     var n = items.length;
     items.forEach(function (it, rank) {
       var lb = series[it.i].endLabel;
-      lb.offset = [-4, Math.round((rank - (n - 1) / 2) * 12)];
+      var xo = (lb.offset && lb.offset[0] != null) ? lb.offset[0] : 2;
+      lb.offset = [xo, Math.round((rank - (n - 1) / 2) * 12)];
     });
   }
   function emptyOpt(text) {
@@ -194,15 +195,25 @@
       var idx = axes.length;
       axes.push({ type: 'value', scale: true, position: 'right', splitNumber: 3, splitLine: { show: false },
         axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: T.axis, fontSize: 10, formatter: axFmt } });
-      var ois = line('总持仓', pts(oiSrc.d, oiSrc.oi), T.axis, { w: 1.3 });
+        axisLabel: { color: T.axis, fontSize: 10, formatter: axFmt, margin: 46 } });
+      var ois = line('总持仓', pts(oiSrc.d, oiSrc.oi), T.axis, { w: 1.3, noEnd: true });
       ois.yAxisIndex = idx;
       ois.areaStyle = { color: isDark() ? 'rgba(140,150,165,0.10)' : 'rgba(111,119,135,0.08)' };
       series.push(ois);
     }
     o.yAxis = axes.length > 1 ? axes : o.yAxis;
     o.series = series;
-    o.legend = legendOpt();
+    var lg = legendOpt();
+    if (axes.length > 1) {
+      var priceNames = series.filter(function (x) { return x.name !== '总持仓'; })
+        .map(function (x) { return x.name; });
+      o.legend = [
+        Object.assign({}, lg, { left: 0, data: priceNames }),
+        Object.assign({}, lg, { left: 'auto', right: o.grid.right, data: ['总持仓'] })
+      ];
+    } else {
+      o.legend = lg;
+    }
     spread(series);
     return o;
   }
@@ -347,7 +358,7 @@
     var open = S.open[S.tab] === id;
     t.innerHTML = '<span class="arrow">' + (open ? '▾' : '▸') + '</span>' +
       '<span class="nm">' + title + '</span>' +
-      '<span class="vals">' + (vals || '') + '</span>';
+      (open ? '' : '<span class="vals">' + (vals || '') + '</span>');
     t.onclick = function () {
       S.open[S.tab] = (S.open[S.tab] === id) ? null : id;
       lsSet('cftc.m.open', S.open);
@@ -389,49 +400,40 @@
     renderTabs();
 
     if (S.tab === 'overview') {
-      var p1 = panelEl('价格', '期货 · 右轴总持仓', 'chart-price');
+      var p1 = panelEl('价格', '右轴：总持仓', 'chart-price');
       main.appendChild(p1.panel); mkChart(p1.box, optPrice(true));
-      var p2 = panelEl('净持仓', '四个分组（多 − 空）', 'chart-net');
+      var p2 = panelEl('净持仓', '', 'chart-net');
       main.appendChild(p2.panel); mkChart(p2.box, optNet4());
 
     } else if (S.tab === 'detail') {
-      var dp = panelEl('价格', '期货 · 右轴总持仓', 'chart-price');
+      var dp = panelEl('价格', '右轴：总持仓', 'chart-price');
       main.appendChild(dp.panel); mkChart(dp.box, optPrice(true));
       GROUPS.forEach(function (g) {
-        var L = d.cot ? d.cot[g.id].map(function (x) { return x[0]; }) : [];
-        var Sh = d.cot ? d.cot[g.id].map(function (x) { return x[1]; }) : [];
-        var vals = d.cot ? ('多 ' + short(L[L.length - 1]) + ' / 空 ' + short(Sh[Sh.length - 1])) : '';
-        var card = cardEl(g.name, vals, g.id, 'chart-card');
-        main.appendChild(card.panel);
-        if (card.box) mkChart(card.box, optGroup(g.id));
+        var p = panelEl(g.name, '', 'chart-card');
+        main.appendChild(p.panel);
+        mkChart(p.box, optGroup(g.id));
       });
 
     } else if (S.tab === 'bank') {
-      var bp = panelEl('价格', '期货 · 右轴总持仓', 'chart-price');
+      var bp = panelEl('价格', '右轴：总持仓', 'chart-price');
       main.appendChild(bp.panel); mkChart(bp.box, optPrice(true));
       var bn = panelEl('净持仓对比', '美银 / 非美银 / 合计', 'chart-net');
       main.appendChild(bn.panel); mkChart(bn.box, optBankNet());
       [['US', '美国银行'], ['NON_US', '非美国银行']].forEach(function (x) {
-        var k = d.bank ? d.bank[x[0]] : null;
-        var vals = k ? ('多 ' + short(k.l[k.l.length - 1]) + ' / 空 ' + short(k.s[k.s.length - 1])) : '';
-        var card = cardEl(x[1], vals, x[0], 'chart-card');
-        main.appendChild(card.panel);
-        if (card.box) mkChart(card.box, optBankGroup(x[0]));
+        var p = panelEl(x[1], '', 'chart-card');
+        main.appendChild(p.panel);
+        mkChart(p.box, optBankGroup(x[0]));
       });
 
     } else if (S.tab === 'lme') {
-      var lp = panelEl('价格', 'LME 3 个月 · 美元/吨 · 右轴总持仓吨', 'chart-price');
+      var lp = panelEl('价格', 'LME 3 个月 · 右轴：总持仓（吨）', 'chart-price');
       main.appendChild(lp.panel); mkChart(lp.box, optPrice(true));
-      var ln = panelEl('净持仓', '四个分类（多 − 空）' + (S.ex ? ' · 已去对冲' : ''), 'chart-net');
+      var ln = panelEl(S.ex ? '净持仓（已去对冲）' : '净持仓', '', 'chart-net');
       main.appendChild(ln.panel); mkChart(ln.box, optLmeNet());
       LCATS.forEach(function (g) {
-        var blk = lmeBlk();
-        var c = blk && blk.cats[g.id];
-        var vals = c && c.l.length
-          ? ('多 ' + short(c.l[c.l.length - 1]) + ' / 空 ' + short(c.s[c.s.length - 1])) : '';
-        var card = cardEl(g.name, vals, g.id, 'chart-card');
-        main.appendChild(card.panel);
-        if (card.box) mkChart(card.box, optLmeCat(g.id));
+        var p = panelEl(g.name, '', 'chart-card');
+        main.appendChild(p.panel);
+        mkChart(p.box, optLmeCat(g.id));
       });
     }
   }
@@ -511,7 +513,7 @@
       var st = ls('cftc.m.state', {});
       S.weeks = st.weeks || 156;
       S.ex = !!st.ex;
-      S.open = ls('cftc.m.open', {});
+      S.open = {};
       S.key = st.key && meta.markets.some(function (x) { return x.key === st.key; })
         ? st.key : meta.markets[0].key;
       var m0 = meta.markets.filter(function (x) { return x.key === S.key; })[0];
