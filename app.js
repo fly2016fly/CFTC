@@ -10,8 +10,13 @@
     GC: 'CMX金', SI: 'CMX银', HG: 'CMX铜', ALI: 'CMX铝', PL: 'CMX铂', PA: 'CMX钯',
     CL: 'WTI原油', S: 'CBOT大豆', C: 'CBOT玉米', W: 'CBOT小麦', ZM: 'CBOT豆粕', ZL: 'CBOT豆油',
     RS: 'ICE菜油', CT: 'ICE棉花', SB: 'ICE白糖', CC: 'ICE可可', KC: 'ICE咖啡',
-    XAU: '伦敦金', XAG: '伦敦银', CAD: '伦铜折算', WTI: 'WTI现货',
+    XAU: '伦敦金', XAG: '伦敦银', CAD: '伦铜折算', OIL: '布伦特原油',
     AHD: 'LME铝', ZSD: 'LME锌', NID: 'LME镍', SND: 'LME锡', PBD: 'LME铅'
+  };
+
+  // 对照线特殊样式：布伦特原油与 WTI 同单位同量级，画实线 + 独立色 + 标末值
+  var SPOT_STYLE = {
+    OIL: { name: '布伦特原油', color: '#dd9134', dash: false, w: 1.5, end: true }
   };
   var LMEP = { CAD: 'LME铜', AHD: 'LME铝', ZSD: 'LME锌', NID: 'LME镍', SND: 'LME锡', PBD: 'LME铅' };
   var GROUPS = [
@@ -189,8 +194,10 @@
     var sp = spotKey && d.px ? d.px[spotKey] : null;
     if (sp && sp.d.length) {
       var k = SPOT_SCALE[spotKey] || 1;
-      series.push(line('现货 ' + (PLABEL[spotKey] || spotKey), pts(sp.d, sp.c, k), T.axis,
-        { dash: true, w: 1.3, noEnd: true }));
+      var st = SPOT_STYLE[spotKey] || {};
+      series.push(line(st.name || ('现货 ' + (PLABEL[spotKey] || spotKey)), pts(sp.d, sp.c, k),
+        st.color || T.axis,
+        { dash: st.dash === undefined ? true : st.dash, w: st.w || 1.3, noEnd: !st.end }));
     }
 
     var oiSrc = isLME ? (d.lme && d.lme[S.ex ? 'OTHER' : 'TOTAL']) : d.cot;
